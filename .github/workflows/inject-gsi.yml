@@ -14,38 +14,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Instalar herramientas de imagen
-        run: sudo apt-get update && sudo apt-get install -y erofs-utils e2fsprogs xz-utils
+        run: sudo apt-get update && sudo apt-get install -y e2fsprogs xz-utils
       - name: Descargar y descomprimir GSI
         run: |
           wget -q "${{ github.event.inputs.gsi_url }}" -O gsi.img.xz
           xz -d gsi.img.xz
       - name: Inyectar Ulite.apk y XML en system
         run: |
-          FS=$(file -b gsi.img)
-          if echo "$FS" | grep -qi "EROFS"; then
-            fsck.erofs --extract=sys_dir gsi.img
-            sudo mkdir -p sys_dir/system/priv-app/Ulite sys_dir/system/etc/permissions
-            sudo cp Ulite.apk sys_dir/system/priv-app/Ulite/Ulite.apk
-            sudo cp privapp-permissions-ulite.xml sys_dir/system/etc/permissions/privapp-permissions-ulite.xml
-            sudo chmod 755 sys_dir/system/priv-app/Ulite
-            sudo chmod 644 sys_dir/system/priv-app/Ulite/Ulite.apk sys_dir/system/etc/permissions/privapp-permissions-ulite.xml
-            rm -f gsi.img
-            sudo mkfs.erofs -zlz4hc,9 gsi_ulite.img sys_dir
-          else
-            e2fsck -fy gsi.img || true
-            resize2fs gsi.img +150M
-            mkdir -p mnt_sys
-            sudo mount -o loop gsi.img mnt_sys
-            sudo mkdir -p mnt_sys/system/priv-app/Ulite mnt_sys/system/etc/permissions
-            sudo cp Ulite.apk mnt_sys/system/priv-app/Ulite/Ulite.apk
-            sudo cp privapp-permissions-ulite.xml mnt_sys/system/etc/permissions/privapp-permissions-ulite.xml
-            sudo chmod 755 mnt_sys/system/priv-app/Ulite
-            sudo chmod 644 mnt_sys/system/priv-app/Ulite/Ulite.apk mnt_sys/system/etc/permissions/privapp-permissions-ulite.xml
-            sudo umount mnt_sys
-            e2fsck -fy gsi.img || true
-            resize2fs -M gsi.img
-            mv gsi.img gsi_ulite.img
-          fi
+          e2fsck -fy gsi.img || true
+          truncate -s +150M gsi.img
+          resize2fs gsi.img
+          mkdir -p mnt_sys
+          sudo mount -o loop gsi.img mnt_sys
+          sudo mkdir -p mnt_sys/system/priv-app/Ulite mnt_sys/system/etc/permissions
+          sudo cp Ulite.apk mnt_sys/system/priv-app/Ulite/Ulite.apk
+          sudo cp privapp-permissions-ulite.xml mnt_sys/system/etc/permissions/privapp-permissions-ulite.xml
+          sudo chmod 755 mnt_sys/system/priv-app/Ulite
+          sudo chmod 644 mnt_sys/system/priv-app/Ulite/Ulite.apk mnt_sys/system/etc/permissions/privapp-permissions-ulite.xml
+          sudo umount mnt_sys
+          e2fsck -fy gsi.img || true
+          resize2fs -M gsi.img
+          mv gsi.img gsi_ulite.img
           xz -T0 -6 gsi_ulite.img
       - name: Publicar GSI lista en Releases
         env:
