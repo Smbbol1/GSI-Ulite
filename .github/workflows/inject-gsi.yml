@@ -21,9 +21,10 @@ jobs:
           xz -d gsi.img.xz
       - name: Inyectar Ulite.apk y XML en system
         run: |
-          truncate -s +200M gsi.img
+          truncate -s +500M gsi.img
+          resize2fs -f gsi.img
           e2fsck -fy -E unshare_blocks gsi.img || true
-          resize2fs gsi.img
+          resize2fs -f gsi.img
           mkdir -p mnt_sys
           sudo mount -t ext4 -o loop,rw gsi.img mnt_sys
           sudo mkdir -p mnt_sys/system/priv-app/Ulite mnt_sys/system/etc/permissions
