@@ -1,11 +1,13 @@
 name: Inyectar Ulite en GSI Infinity-X
+
 on:
   workflow_dispatch:
     inputs:
       gsi_url:
         description: 'URL de descarga .img.xz de la GSI'
         required: true
-        default: 'https://github.com/Doze-off/ProjectInfinity-X_gsi/releases/download/2026-12-05/Infinity-X-4.3-GSI_treble_arm64-ab-GAPPS-Official-20261205.img.xz'
+        default: 'PEGA_AQUI_TU_URL_DE_ANDROID_16.img.xz'
+
 jobs:
   inject:
     runs-on: ubuntu-latest
@@ -13,12 +15,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+
       - name: Instalar herramientas de imagen
         run: sudo apt-get update && sudo apt-get install -y e2fsprogs xz-utils
+
       - name: Descargar y descomprimir GSI
         run: |
           wget -q "${{ github.event.inputs.gsi_url }}" -O gsi.img.xz
           xz -d gsi.img.xz
+
       - name: Inyectar Ulite.apk y XML en system
         run: |
           truncate -s +500M gsi.img
@@ -27,16 +32,22 @@ jobs:
           resize2fs -f gsi.img
           mkdir -p mnt_sys
           sudo mount -t ext4 -o loop,rw gsi.img mnt_sys
+
           sudo mkdir -p mnt_sys/system/priv-app/Ulite mnt_sys/system/etc/permissions
           sudo cp Ulite.apk mnt_sys/system/priv-app/Ulite/Ulite.apk
-          sudo cp privapp-permissions-ulite.xml mnt_sys/system/etc/permissions/privapp-permissions-ulite.xml
+          sudo cp privapp-permissions-ulite.xml mnt_sys/system/etc/permissions/privapp-permissions-com.custom.ulite.xml
+
+          sudo chown -R 0:0 mnt_sys/system/priv-app/Ulite mnt_sys/system/etc/permissions/privapp-permissions-com.custom.ulite.xml
           sudo chmod 755 mnt_sys/system/priv-app/Ulite
-          sudo chmod 644 mnt_sys/system/priv-app/Ulite/Ulite.apk mnt_sys/system/etc/permissions/privapp-permissions-ulite.xml
+          sudo chmod 644 mnt_sys/system/priv-app/Ulite/Ulite.apk mnt_sys/system/etc/permissions/privapp-permissions-com.custom.ulite.xml
+          sudo chcon -hR u:object_r:system_file:s0 mnt_sys/system/priv-app/Ulite mnt_sys/system/etc/permissions/privapp-permissions-com.custom.ulite.xml || true
+
           sudo umount mnt_sys
           e2fsck -fy gsi.img || true
           resize2fs -M gsi.img
           mv gsi.img gsi_ulite.img
           xz -T0 -6 gsi_ulite.img
+
       - name: Publicar GSI lista en Releases
         env:
           GH_TOKEN: ${{ github.token }}
